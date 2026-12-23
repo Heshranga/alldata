@@ -2,112 +2,288 @@
 <html lang="si">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Personal Secure Vault</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Personal Vault - Mobile</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     @media print {
       .no-print { display: none !important; }
-      body { background: #fff; }
+      body { background: #fff !important; color: #000 !important; padding: 0 !important; }
+      .print-card { border: 1px solid #cbd5e1 !important; background: #fff !important; color: #000 !important; break-inside: avoid; }
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen p-4 md:p-8">
-  <div class="max-w-5xl mx-auto space-y-6">
-    <!-- Header -->
-    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+<body class="bg-slate-950 text-slate-100 min-h-screen pb-24">
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-4 py-3 no-print">
+    <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
       <div>
-        <h1 class="text-2xl font-bold">🔐 Personal Secure Vault</h1>
-        <p class="text-sm text-slate-400">ID, Certificates, Bank Statements & Family Details</p>
+        <h1 class="text-base font-bold leading-tight">🔐 Personal Vault</h1>
+        <p id="userEmailLabel" class="text-[11px] text-slate-400 truncate max-w-[190px]">Mobile Secure Storage</p>
       </div>
-      <div class="flex gap-2 no-print">
-        <button onclick="window.print()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-medium">
-          PDF ලබාගන්න
+      <div class="flex items-center gap-2">
+        <button onclick="openReport('ALL_AF')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold">
+          Report
         </button>
-        <button id="logoutBtn" onclick="logout()" class="hidden px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-sm font-medium">
+        <button id="logoutBtn" onclick="logout()" class="hidden px-3 py-1.5 rounded-lg bg-rose-600 text-xs font-semibold">
           Logout
         </button>
       </div>
     </div>
+  </header>
 
-    <!-- Login Card -->
-    <div id="authCard" class="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Login -->
+    <section id="authCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3 no-print">
       <h2 class="text-lg font-semibold">Login</h2>
-      <input id="email" type="email" placeholder="Email" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700" />
-      <input id="password" type="password" placeholder="Password" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700" />
-      <button onclick="login()" class="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium">
+      <input id="email" type="email" autocomplete="email" placeholder="Email"
+        class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-base" />
+      <input id="password" type="password" autocomplete="current-password" placeholder="Password"
+        class="w-full px-3.5 py-3 rounded-xl bg-slate-800 border border-slate-700 text-base" />
+      <button id="loginBtn" onclick="login()"
+        class="w-full py-3 rounded-xl bg-indigo-600 active:bg-indigo-500 font-semibold text-base">
         Sign In
       </button>
       <p id="authMsg" class="text-sm text-amber-400"></p>
-    </div>
+    </section>
 
-    <!-- Main Vault -->
-    <div id="vaultApp" class="hidden space-y-6">
-      <!-- Add / Edit Record -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 no-print">
-        <h2 class="text-lg font-semibold">තොරතුරු එකතු කිරීම / Edit කිරීම</h2>
+    <!-- App -->
+    <section id="vaultApp" class="hidden space-y-4">
+      <!-- Report Summary (Visible in Report / Print) -->
+      <div id="reportBanner" class="hidden print-card bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="reportTitle" class="text-base font-bold">Activity & Financial Report</h2>
+            <p id="reportMeta" class="text-xs text-slate-400"></p>
+          </div>
+          <div class="flex gap-2 no-print">
+            <button onclick="window.print()" class="px-3 py-2 rounded-lg bg-emerald-600 text-xs font-semibold">
+              Print / PDF
+            </button>
+            <button onclick="closeReport()" class="px-3 py-2 rounded-lg bg-slate-700 text-xs font-semibold">
+              Close
+            </button>
+          </div>
+        </div>
+        <div id="financeTotals" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Insert / Edit Form -->
+      <div id="formCard" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 no-print">
+        <div class="flex items-center justify-between">
+          <h2 id="formHeading" class="text-sm font-bold text-indigo-300">➕ Add New Record</h2>
+          <button onclick="resetForm()" class="text-xs text-slate-400 underline">Clear</button>
+        </div>
+
         <input type="hidden" id="recordId" />
-        <div class="grid md:grid-cols-2 gap-4">
-          <select id="category" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700">
-            <option value="ID">ID / Passport</option>
-            <option value="Certificate">Certificate</option>
-            <option value="Bank Statement">Bank Statement</option>
-            <option value="Family">Family Details</option>
+        <input type="hidden" id="existingFilePath" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <select id="mainGroup" onchange="syncSubCategories()"
+            class="px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm">
+            <option value="Documents">1. Documents (PDF)</option>
+            <option value="Information">2. Information (Me & Family)</option>
+            <option value="Certificates">3. Certificates</option>
+            <option value="Activity">4. Activity</option>
+            <option value="Financial">5. Financial</option>
           </select>
-          <input id="title" type="text" placeholder="Title (උදා: NIC, Birth Certificate)" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700" />
+
+          <select id="subCategory" onchange="renderDynamicFields()"
+            class="px-3 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm"></select>
         </div>
-        <textarea id="notes" rows="4" placeholder="විස්තර / Account numbers / Family notes..." class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700"></textarea>
-        <div class="flex flex-wrap items-center gap-4">
-          <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg" class="text-sm text-slate-300" />
-          <button onclick="saveRecord()" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium">
-            Save
-          </button>
-          <button onclick="resetForm()" class="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-sm">
-            Clear
-          </button>
+
+        <input id="title" type="text" placeholder="Title (උදා: CEB Bill Dec, NIC, BOC)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm" />
+
+        <!-- Dynamic Fields Container -->
+        <div id="dynamicFields" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+        <textarea id="notes" rows="2" placeholder="Extra notes..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-sm"></textarea>
+
+        <div class="space-y-2">
+          <label class="block text-xs text-slate-400">PDF / Image Upload (ID, Bill, Certificate, Slip)</label>
+          <input id="fileInput" type="file" accept=".pdf,.png,.jpg,.jpeg"
+            class="block w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-100" />
+        </div>
+
+        <button id="saveBtn" onclick="saveRecord()"
+          class="w-full py-3 rounded-xl bg-indigo-600 active:bg-indigo-500 font-semibold text-sm">
+          Save Record
+        </button>
+      </div>
+
+      <!-- Search & Quick Filter -->
+      <div class="space-y-2 no-print">
+        <input id="searchInput" oninput="renderRecords()" type="search" placeholder="Search title, bank, NIC, reason..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm" />
+
+        <div class="flex gap-2 overflow-x-auto pb-1">
+          <button onclick="setFilter('ALL')" data-f="ALL" class="f-btn shrink-0 px-3 py-1.5 rounded-full bg-indigo-600 text-xs font-medium">All</button>
+          <button onclick="setFilter('Documents')" data-f="Documents" class="f-btn shrink-0 px-3 py-1.5 rounded-full bg-slate-800 text-xs">Documents</button>
+          <button onclick="setFilter('Information')" data-f="Information" class="f-btn shrink-0 px-3 py-1.5 rounded-full bg-slate-800 text-xs">Family & ID</button>
+          <button onclick="setFilter('Certificates')" data-f="Certificates" class="f-btn shrink-0 px-3 py-1.5 rounded-full bg-slate-800 text-xs">Certificates</button>
+          <button onclick="setFilter('Activity')" data-f="Activity" class="f-btn shrink-0 px-3 py-1.5 rounded-full bg-slate-800 text-xs">Activity</button>
+          <button onclick="setFilter('Financial')" data-f="Financial" class="f-btn shrink-0 px-3 py-1.5 rounded-full bg-slate-800 text-xs">Financial</button>
         </div>
       </div>
 
-      <!-- Filter -->
-      <div class="flex flex-wrap gap-2 no-print">
-        <button onclick="loadRecords('ALL')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-sm">All</button>
-        <button onclick="loadRecords('ID')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-sm">ID</button>
-        <button onclick="loadRecords('Certificate')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-sm">Certificates</button>
-        <button onclick="loadRecords('Bank Statement')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-sm">Bank</button>
-        <button onclick="loadRecords('Family')" class="px-3 py-1.5 rounded-lg bg-slate-800 text-sm">Family</button>
-      </div>
+      <!-- Records -->
+      <div id="recordsList" class="space-y-3"></div>
+    </section>
+  </main>
 
-      <!-- Records List -->
-      <div id="recordsList" class="grid md:grid-cols-2 gap-4"></div>
+  <!-- Bottom Mobile Nav -->
+  <nav id="bottomNav" class="hidden fixed bottom-0 inset-x-0 bg-slate-900/95 border-t border-slate-800 px-2 py-2 no-print">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 gap-1 text-center text-[11px]">
+      <button onclick="focusAdd()" class="py-1.5 rounded-lg bg-slate-800 font-medium">➕ Add</button>
+      <button onclick="setFilter('Documents')" class="py-1.5 rounded-lg bg-slate-800 font-medium">📄 Docs</button>
+      <button onclick="openReport('Activity')" class="py-1.5 rounded-lg bg-slate-800 font-medium">🏃 Activity</button>
+      <button onclick="openReport('Financial')" class="py-1.5 rounded-lg bg-emerald-700 font-semibold">💰 Finance</button>
     </div>
-  </div>
+  </nav>
 
   <script>
     const SUPABASE_URL = "https://wuykhjnlyleedpkcupvy.supabase.co";
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1eWtoam5seWxlZWRwa2N1cHZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NzYyMDgsImV4cCI6MjExMzM1MjIwOH0.hk3u3qVVVUgnq7Vttn9WQOvHgye5bQfe2LZ6Irl4_ts";
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+    const SUBCATS = {
+      Documents: ["Bill (Electricity/Water/Internet/Rent/Phone)", "Bank Statement", "Slip", "Ticket"],
+      Information: ["Bank Details", "NIC Details"],
+      Certificates: ["Education", "Job Service Letter"],
+      Activity: ["Home Outdoor"],
+      Financial: ["Daily Income", "Daily Expenses", "Fuel Expenses"]
+    };
+
     let currentUser = null;
+    let allRecords = [];
+    let activeFilter = "ALL";
+    let reportMode = null; // null | "Activity" | "Financial" | "ALL_AF"
+
+    function syncSubCategories(selected = null) {
+      const group = document.getElementById("mainGroup").value;
+      const subSel = document.getElementById("subCategory");
+      subSel.innerHTML = "";
+      for (const item of SUBCATS[group]) {
+        const opt = document.createElement("option");
+        opt.value = item;
+        opt.textContent = item;
+        if (selected && selected === item) opt.selected = true;
+        subSel.appendChild(opt);
+      }
+      renderDynamicFields();
+    }
+
+    function fieldInput(id, label, type = "text", placeholder = "") {
+      return `
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">${label}</label>
+          <input id="f_${id}" type="${type}" placeholder="${placeholder}"
+            class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm" />
+        </div>`;
+    }
+
+    function renderDynamicFields(meta = {}) {
+      const sub = document.getElementById("subCategory").value;
+      const box = document.getElementById("dynamicFields");
+      let html = "";
+
+      if (sub.startsWith("Bill")) {
+        html = fieldInput("bill_type", "Bill Type", "text", "Electricity/Water/Internet/Rent/Phone")
+             + fieldInput("amount", "Amount", "number", "0.00");
+      } else if (sub === "Bank Statement") {
+        html = fieldInput("bank_name", "Bank Name")
+             + fieldInput("holder_name", "Holder Name")
+             + fieldInput("account_no", "Account No");
+      } else if (sub === "Slip") {
+        html = fieldInput("date", "Date", "date")
+             + fieldInput("where", "Where")
+             + fieldInput("bank", "Bank")
+             + fieldInput("reason", "Reason")
+             + fieldInput("amount", "Amount", "number");
+      } else if (sub === "Ticket") {
+        html = fieldInput("date", "Date", "date")
+             + fieldInput("reason", "Reason")
+             + fieldInput("where", "Where")
+             + fieldInput("amount", "Amount", "number");
+      } else if (sub === "Bank Details") {
+        html = fieldInput("person_name", "Name")
+             + fieldInput("bank_name", "Bank Name")
+             + fieldInput("account_no", "Account No");
+      } else if (sub === "NIC Details") {
+        html = fieldInput("person_name", "Name")
+             + fieldInput("nic_no", "ID / NIC No");
+      } else if (sub === "Home Outdoor") {
+        html = fieldInput("date", "Date", "date")
+             + fieldInput("time", "Time", "time")
+             + fieldInput("where", "Where");
+      } else if (sub === "Daily Income") {
+        html = fieldInput("date", "Date", "date")
+             + fieldInput("from_whom", "From (කාගෙන්ද)")
+             + fieldInput("reason", "Reason (මොකටද)")
+             + fieldInput("amount", "Amount (කීයක්ද)", "number");
+      } else if (sub === "Daily Expenses" || sub === "Fuel Expenses") {
+        html = fieldInput("date", "Date", "date")
+             + fieldInput("items", "Items / Details (මොනවද)")
+             + fieldInput("amount", "Amount (කීයක්ද)", "number");
+      }
+
+      box.innerHTML = html;
+      for (const [k, v] of Object.entries(meta || {})) {
+        const el = document.getElementById("f_" + k);
+        if (el) el.value = v ?? "";
+      }
+    }
+
+    function collectMeta() {
+      const meta = {};
+      document.querySelectorAll("#dynamicFields [id^='f_']").forEach(el => {
+        meta[el.id.replace("f_", "")] = el.value.trim();
+      });
+      return meta;
+    }
 
     async function init() {
+      syncSubCategories();
       const { data: { session } } = await sb.auth.getSession();
       if (session?.user) {
         currentUser = session.user;
-        showApp();
+        onLoggedIn();
       }
     }
 
     async function login() {
+      const btn = document.getElementById("loginBtn");
+      const msg = document.getElementById("authMsg");
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
-      const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) {
-        document.getElementById("authMsg").textContent = error.message;
-        return;
+      msg.textContent = "";
+      if (!email || !password) return (msg.textContent = "Email සහ Password දෙකම දාන්න.");
+
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) return (msg.textContent = error.message);
+        currentUser = data.user;
+        onLoggedIn();
+      } catch (e) {
+        msg.textContent = e.message || "Login failed";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Sign In";
       }
-      currentUser = data.user;
-      showApp();
+    }
+
+    function onLoggedIn() {
+      document.getElementById("authCard").classList.add("hidden");
+      document.getElementById("vaultApp").classList.remove("hidden");
+      document.getElementById("bottomNav").classList.remove("hidden");
+      document.getElementById("logoutBtn").classList.remove("hidden");
+      document.getElementById("userEmailLabel").textContent = currentUser.email;
+      loadRecords();
     }
 
     async function logout() {
@@ -115,95 +291,219 @@
       location.reload();
     }
 
-    function showApp() {
-      document.getElementById("authCard").classList.add("hidden");
-      document.getElementById("vaultApp").classList.remove("hidden");
-      document.getElementById("logoutBtn").classList.remove("hidden");
-      loadRecords("ALL");
+    function focusAdd() {
+      closeReport();
+      document.getElementById("formCard").scrollIntoView({ behavior: "smooth" });
     }
 
     function resetForm() {
       document.getElementById("recordId").value = "";
+      document.getElementById("existingFilePath").value = "";
       document.getElementById("title").value = "";
       document.getElementById("notes").value = "";
       document.getElementById("fileInput").value = "";
+      document.getElementById("formHeading").textContent = "➕ Add New Record";
+      renderDynamicFields();
+    }
+
+    function parseRecord(r) {
+      let meta = {};
+      let cleanNotes = r.notes || "";
+      if (cleanNotes.startsWith("META::")) {
+        const idx = cleanNotes.indexOf("\n---\n");
+        const rawJson = idx >= 0 ? cleanNotes.slice(6, idx) : cleanNotes.slice(6);
+        cleanNotes = idx >= 0 ? cleanNotes.slice(idx + 5) : "";
+        try { meta = JSON.parse(rawJson); } catch {}
+      }
+      const parts = (r.category || "").split(" / ");
+      return {
+        ...r,
+        mainGroup: parts[0] || "Documents",
+        subCategory: parts[1] || r.category || "",
+        meta,
+        cleanNotes
+      };
     }
 
     async function saveRecord() {
+      const saveBtn = document.getElementById("saveBtn");
       const id = document.getElementById("recordId").value;
-      const category = document.getElementById("category").value;
+      const mainGroup = document.getElementById("mainGroup").value;
+      const subCategory = document.getElementById("subCategory").value;
       const title = document.getElementById("title").value.trim();
-      const notes = document.getElementById("notes").value.trim();
+      const extraNotes = document.getElementById("notes").value.trim();
       const file = document.getElementById("fileInput").files[0];
 
       if (!title) return alert("Title ඇතුළත් කරන්න.");
 
-      let filePath = null;
-      if (file) {
-        const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-        filePath = `${currentUser.id}/${safeName}`;
-        const { error: upErr } = await sb.storage.from("vault-files").upload(filePath, file, { upsert: false });
-        if (upErr) return alert("Upload error: " + upErr.message);
-      }
-
-      const payload = { user_id: currentUser.id, category, title, notes };
-      if (filePath) payload.file_path = filePath;
-
-      const res = id
-        ? await sb.from("vault_records").update(payload).eq("id", id).eq("user_id", currentUser.id)
-        : await sb.from("vault_records").insert(payload);
-
-      if (res.error) return alert("Save error: " + res.error.message);
-      resetForm();
-      loadRecords("ALL");
-    }
-
-    async function loadRecords(filter) {
-      let query = sb.from("vault_records").select("*").order("created_at", { ascending: false });
-      if (filter !== "ALL") query = query.eq("category", filter);
-      const { data, error } = await query;
-      if (error) return alert(error.message);
-
-      const container = document.getElementById("recordsList");
-      container.innerHTML = "";
-
-      for (const r of data) {
-        let signedUrl = "";
-        if (r.file_path) {
-          const { data: s } = await sb.storage.from("vault-files").createSignedUrl(r.file_path, 120);
-          signedUrl = s?.signedUrl || "";
+      saveBtn.disabled = true;
+      saveBtn.textContent = "Saving...";
+      try {
+        let filePath = document.getElementById("existingFilePath").value || null;
+        if (file) {
+          const safeName = `${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+          filePath = `${currentUser.id}/${safeName}`;
+          const { error: upErr } = await sb.storage.from("vault-files").upload(filePath, file, { upsert: false });
+          if (upErr) return alert("Upload error: " + upErr.message);
         }
 
-        const card = document.createElement("div");
-        card.className = "bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3";
-        card.innerHTML = `
-          <div class="flex items-center justify-between">
-            <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-950 text-indigo-300">${r.category}</span>
-            <div class="flex gap-2 no-print">
-              <button onclick='editRecord(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="text-xs text-sky-400 hover:underline">Edit</button>
-              <button onclick="deleteRecord('${r.id}')" class="text-xs text-rose-400 hover:underline">Delete</button>
-            </div>
-          </div>
-          <h3 class="font-semibold text-lg">${r.title}</h3>
-          <p class="text-sm text-slate-300 whitespace-pre-wrap">${r.notes || ""}</p>
-          ${signedUrl ? `<a href="${signedUrl}" target="_blank" class="inline-block text-sm text-emerald-400 underline">📎 File / PDF බලන්න (2 min link)</a>` : ""}
-        `;
-        container.appendChild(card);
+        const packedNotes = `META::${JSON.stringify(collectMeta())}\n---\n${extraNotes}`;
+        const payload = {
+          user_id: currentUser.id,
+          category: `${mainGroup} / ${subCategory}`,
+          title,
+          notes: packedNotes,
+          file_path: filePath
+        };
+
+        const res = id
+          ? await sb.from("vault_records").update(payload).eq("id", id).eq("user_id", currentUser.id)
+          : await sb.from("vault_records").insert(payload);
+
+        if (res.error) return alert("Save error: " + res.error.message);
+        resetForm();
+        await loadRecords();
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = "Save Record";
       }
     }
 
-    function editRecord(r) {
+    async function loadRecords() {
+      const { data, error } = await sb
+        .from("vault_records")
+        .select("*")
+        .order("created_at", { ascending: false });
+      if (error) return alert(error.message);
+      allRecords = (data || []).map(parseRecord);
+      renderRecords();
+    }
+
+    function setFilter(f) {
+      reportMode = null;
+      document.getElementById("reportBanner").classList.add("hidden");
+      activeFilter = f;
+      document.querySelectorAll(".f-btn").forEach(b => {
+        const on = b.dataset.f === f;
+        b.className = `f-btn shrink-0 px-3 py-1.5 rounded-full text-xs ${on ? "bg-indigo-600 font-medium" : "bg-slate-800"}`;
+      });
+      renderRecords();
+    }
+
+    function openReport(mode) {
+      reportMode = mode;
+      const banner = document.getElementById("reportBanner");
+      banner.classList.remove("hidden");
+      document.getElementById("reportTitle").textContent =
+        mode === "Activity" ? "🏃 Activity Report"
+        : mode === "Financial" ? "💰 Financial Report"
+        : "📊 Activity & Financial Report";
+      document.getElementById("reportMeta").textContent = `Generated: ${new Date().toLocaleString()}`;
+      renderRecords();
+      banner.scrollIntoView({ behavior: "smooth" });
+    }
+
+    function closeReport() {
+      reportMode = null;
+      document.getElementById("reportBanner").classList.add("hidden");
+      renderRecords();
+    }
+
+    async function downloadFile(path) {
+      const { data, error } = await sb.storage.from("vault-files").createSignedUrl(path, 120, { download: true });
+      if (error || !data?.signedUrl) return alert("Download link error.");
+      window.open(data.signedUrl, "_blank");
+    }
+
+    function startEdit(id) {
+      const r = allRecords.find(x => x.id === id);
+      if (!r) return;
+      closeReport();
       document.getElementById("recordId").value = r.id;
-      document.getElementById("category").value = r.category;
+      document.getElementById("existingFilePath").value = r.file_path || "";
+      document.getElementById("mainGroup").value = SUBCATS[r.mainGroup] ? r.mainGroup : "Documents";
+      syncSubCategories(r.subCategory);
+      renderDynamicFields(r.meta);
       document.getElementById("title").value = r.title;
-      document.getElementById("notes").value = r.notes || "";
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      document.getElementById("notes").value = r.cleanNotes || "";
+      document.getElementById("formHeading").textContent = "✏️ Edit Record";
+      document.getElementById("formCard").scrollIntoView({ behavior: "smooth" });
     }
 
     async function deleteRecord(id) {
-      if (!confirm("මෙම record එක මකන්නද?")) return;
-      await sb.from("vault_records").delete().eq("id", id);
-      loadRecords("ALL");
+      const r = allRecords.find(x => x.id === id);
+      if (!r || !confirm(`"${r.title}" මකන්නද?`)) return;
+      if (r.file_path) {
+        await sb.storage.from("vault-files").remove([r.file_path]);
+      }
+      const { error } = await sb.from("vault_records").delete().eq("id", id).eq("user_id", currentUser.id);
+      if (error) return alert(error.message);
+      await loadRecords();
+    }
+
+    function renderRecords() {
+      const q = (document.getElementById("searchInput").value || "").toLowerCase().trim();
+      let list = allRecords.filter(r => {
+        if (reportMode === "Activity") return r.mainGroup === "Activity";
+        if (reportMode === "Financial") return r.mainGroup === "Financial";
+        if (reportMode === "ALL_AF") return r.mainGroup === "Activity" || r.mainGroup === "Financial";
+        if (activeFilter !== "ALL") return r.mainGroup === activeFilter;
+        return true;
+      });
+
+      if (q) {
+        list = list.filter(r =>
+          (r.title + " " + r.category + " " + r.cleanNotes + " " + JSON.stringify(r.meta)).toLowerCase().includes(q)
+        );
+      }
+
+      // Financial Totals for report
+      let income = 0, expense = 0, fuel = 0;
+      allRecords.filter(r => r.mainGroup === "Financial").forEach(r => {
+        const amt = Number(r.meta?.amount || 0);
+        if (r.subCategory === "Daily Income") income += amt;
+        else if (r.subCategory === "Fuel Expenses") fuel += amt;
+        else expense += amt;
+      });
+      document.getElementById("financeTotals").innerHTML = `
+        <div class="p-2.5 rounded-xl bg-slate-800/80"><div class="text-slate-400">Income</div><div class="font-bold text-emerald-400">${income.toLocaleString()}</div></div>
+        <div class="p-2.5 rounded-xl bg-slate-800/80"><div class="text-slate-400">Expenses</div><div class="font-bold text-rose-400">${expense.toLocaleString()}</div></div>
+        <div class="p-2.5 rounded-xl bg-slate-800/80"><div class="text-slate-400">Fuel</div><div class="font-bold text-amber-400">${fuel.toLocaleString()}</div></div>
+        <div class="p-2.5 rounded-xl bg-slate-800/80"><div class="text-slate-400">Net</div><div class="font-bold text-sky-300">${(income - expense - fuel).toLocaleString()}</div></div>
+      `;
+
+      const container = document.getElementById("recordsList");
+      if (!list.length) {
+        container.innerHTML = `<div class="text-center text-sm text-slate-400 py-8">Records නැහැ.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(r => {
+        const metaChips = Object.entries(r.meta || {})
+          .filter(([, v]) => v)
+          .map(([k, v]) => `<span class="text-xs bg-slate-800 px-2 py-1 rounded-lg"><b>${k}:</b> ${v}</span>`)
+          .join(" ");
+
+        return `
+          <article class="print-card bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300">${r.category}</span>
+                <h3 class="font-semibold text-base mt-1">${r.title}</h3>
+              </div>
+              <div class="flex gap-1.5 no-print">
+                <button onclick="startEdit('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-sky-950 text-sky-300 text-xs font-medium">Edit</button>
+                <button onclick="deleteRecord('${r.id}')" class="px-2.5 py-1.5 rounded-lg bg-rose-950 text-rose-300 text-xs font-medium">Del</button>
+              </div>
+            </div>
+            ${metaChips ? `<div class="flex flex-wrap gap-1.5">${metaChips}</div>` : ""}
+            ${r.cleanNotes ? `<p class="text-xs text-slate-300 whitespace-pre-wrap">${r.cleanNotes}</p>` : ""}
+            ${r.file_path ? `
+              <button onclick="downloadFile('${r.file_path}')" class="no-print w-full py-2 rounded-xl bg-emerald-950 border border-emerald-700/50 text-emerald-300 text-xs font-semibold">
+                ⬇️ Download PDF / File
+              </button>` : ""}
+          </article>`;
+      }).join("");
     }
 
     init();

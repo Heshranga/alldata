@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quick Vault — Personal & Emergency</title>
+  <title>Personal Vault — Clean</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -18,12 +18,12 @@
   <header class="sticky top-0 z-30 bg-slate-950/95 backdrop-blur border-b border-slate-800 px-3 py-2.5 no-print">
     <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
       <div>
-        <h1 class="text-sm font-bold">⚡ Quick Vault</h1>
-        <p id="userLabel" class="text-[11px] text-slate-400">Emergency & Money Hub</p>
+        <h1 class="text-sm font-bold">Personal Vault</h1>
+        <p id="userLabel" class="text-[11px] text-slate-400">Separate Records</p>
       </div>
       <div class="flex gap-1.5">
-        <button onclick="window.print()" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold">Print</button>
-        <button id="logoutBtn" onclick="logout()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-600 text-xs font-semibold">Out</button>
+        <button onclick="openReport('ALL')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold">Report</button>
+        <button id="logoutBtn" onclick="logout()" class="hidden px-2.5 py-1.5 rounded-lg bg-rose-600 text-xs font-semibold">Logout</button>
       </div>
     </div>
   </header>
@@ -39,95 +39,83 @@
     </section>
 
     <section id="appBox" class="hidden space-y-3">
-      <!-- KPI Summary -->
+      <!-- Top Summary -->
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
         <div class="card bg-slate-900 border border-slate-800 rounded-xl p-3">
-          <div class="text-[11px] text-slate-400">Salary + Received</div>
-          <div id="kpiIn" class="text-base font-bold text-emerald-400">0</div>
+          <div class="text-[11px] text-slate-400">Salary Received</div>
+          <div id="sumSalary" class="text-base font-bold text-emerald-400">0</div>
+        </div>
+        <div class="card bg-slate-900 border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] text-slate-400">Family Cash In</div>
+          <div id="sumFamilyIn" class="text-base font-bold text-teal-300">0</div>
         </div>
         <div class="card bg-slate-900 border border-slate-800 rounded-xl p-3">
           <div class="text-[11px] text-slate-400">Total Spent</div>
-          <div id="kpiOut" class="text-base font-bold text-rose-400">0</div>
+          <div id="sumSpent" class="text-base font-bold text-rose-400">0</div>
         </div>
         <div class="card bg-slate-900 border border-slate-800 rounded-xl p-3">
-          <div class="text-[11px] text-slate-400">Balance (ඉතුරු)</div>
-          <div id="kpiBal" class="text-base font-bold text-sky-300">0</div>
-        </div>
-        <div class="card bg-slate-900 border border-slate-800 rounded-xl p-3">
-          <div class="text-[11px] text-slate-400">Fuel (Bike)</div>
-          <div id="kpiFuel" class="text-base font-bold text-amber-400">0</div>
+          <div class="text-[11px] text-slate-400">Balance Left</div>
+          <div id="sumLeft" class="text-base font-bold text-sky-300">0</div>
         </div>
       </div>
 
-      <!-- Due Bills Alert Strip -->
-      <div id="dueStrip" class="hidden card bg-amber-950/50 border border-amber-700/60 rounded-xl p-3 text-xs space-y-1"></div>
+      <!-- Due Bills Alert -->
+      <div id="dueBox" class="hidden card bg-amber-950/50 border border-amber-700/60 rounded-xl p-3 text-xs space-y-1"></div>
 
-      <!-- Search + Month Filter -->
+      <!-- Category Selector (Separate Buttons, No Slashes) -->
+      <div class="flex gap-1.5 overflow-x-auto pb-1 no-print" id="catBar"></div>
+
+      <!-- Report Controls -->
+      <div id="reportBar" class="hidden card bg-slate-900 border border-slate-700 rounded-2xl p-3 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="font-bold text-sm" id="reportHeading">Activity & Financial Report</div>
+          <div class="flex gap-1.5 no-print">
+            <button onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold">Print PDF</button>
+            <button onclick="closeReport()" class="px-3 py-1.5 rounded-lg bg-slate-700 text-xs font-semibold">Close</button>
+          </div>
+        </div>
+        <div id="reportStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
+      </div>
+
+      <!-- Search + Month -->
       <div class="flex gap-2 no-print">
-        <input id="q" oninput="render()" type="search" placeholder="Search bill no, account, NIC, trip..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm" />
-        <input id="monthFilter" onchange="render()" type="month" class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs" />
+        <input id="search" oninput="render()" type="search" placeholder="Search..." class="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm" />
+        <input id="month" onchange="render()" type="month" class="px-2.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs" />
       </div>
 
-      <!-- Form Drawer/Card -->
-      <div id="formCard" class="card bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5 no-print">
+      <!-- Separate Form Card -->
+      <div id="formCard" class="card bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3 no-print">
         <div class="flex items-center justify-between">
-          <span id="formTitle" class="text-xs font-bold text-indigo-300">+ New Entry</span>
-          <button onclick="resetForm()" class="text-xs text-slate-400 underline">Reset</button>
+          <h2 id="formTitle" class="text-sm font-bold text-indigo-300">Add Record</h2>
+          <button onclick="resetForm()" class="text-xs text-slate-400 underline">Clear</button>
         </div>
 
         <input type="hidden" id="editId" />
         <input type="hidden" id="oldFile" />
 
-        <div class="grid grid-cols-2 gap-2">
-          <select id="section" onchange="syncTypes()" class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs">
-            <option value="BILLS">Bills & Leasing</option>
-            <option value="ACCOUNTS">Family & Friends Acc</option>
-            <option value="DOCS">IDs & Certificates</option>
-            <option value="MONEY">Salary / Cash / Expense</option>
-            <option value="TRIP">Bike Trip & Fuel</option>
-          </select>
-          <select id="subtype" class="px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs"></select>
+        <div id="dynamicForm" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+
+        <div id="fileRow" class="space-y-1">
+          <label class="block text-[11px] text-slate-400">Attach PDF or Image (Optional)</label>
+          <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg" class="w-full text-xs text-slate-300" />
         </div>
 
-        <input id="title" placeholder="Name / Label (e.g. CEB, Amma BOC, Nimal, Interview)" class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm" />
-
-        <div class="grid grid-cols-2 gap-2">
-          <input id="refNo" placeholder="Bill / Account / NIC No" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs" />
-          <input id="amount" type="number" step="0.01" placeholder="Amount (Rs.)" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs" />
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <input id="dt" type="date" class="px-2 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs" />
-          <input id="tm" type="time" class="px-2 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs" />
-          <input id="nextDue" type="date" title="Next Due Date" class="px-2 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs" />
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <input id="party" placeholder="From / To / Bank / Reason" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs" />
-          <input id="route" placeholder="Route (From -> To) / Interview Date" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs" />
-        </div>
-
-        <textarea id="notes" rows="2" placeholder="Extra notes / payment history..." class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs"></textarea>
-
-        <div class="flex items-center gap-2">
-          <input id="file" type="file" accept=".pdf,.png,.jpg,.jpeg" class="flex-1 text-xs text-slate-300" />
-          <button id="saveBtn" onclick="saveItem()" class="px-4 py-2.5 rounded-xl bg-indigo-600 text-xs font-semibold">Save</button>
-        </div>
+        <button id="saveBtn" onclick="saveRecord()" class="w-full py-2.5 rounded-xl bg-indigo-600 font-semibold text-sm">Save</button>
       </div>
 
-      <!-- Items List -->
+      <!-- Records -->
       <div id="list" class="space-y-2.5"></div>
     </section>
   </main>
 
-  <!-- Bottom Tabs -->
-  <nav id="tabs" class="hidden fixed bottom-0 inset-x-0 bg-slate-900/95 border-t border-slate-800 py-1.5 px-2 no-print">
+  <!-- Bottom Quick Bar -->
+  <nav id="bottomNav" class="hidden fixed bottom-0 inset-x-0 bg-slate-900/95 border-t border-slate-800 px-2 py-1.5 no-print">
     <div class="max-w-3xl mx-auto grid grid-cols-5 gap-1 text-[10px] text-center">
-      <button onclick="setTab('ALL')" data-t="ALL" class="tab py-1.5 rounded-lg bg-indigo-600 font-semibold">Home</button>
-      <button onclick="setTab('BILLS')" data-t="BILLS" class="tab py-1.5 rounded-lg bg-slate-800">Bills</button>
-      <button onclick="setTab('ACCOUNTS')" data-t="ACCOUNTS" class="tab py-1.5 rounded-lg bg-slate-800">Accounts</button>
-      <button onclick="setTab('DOCS')" data-t="DOCS" class="tab py-1.5 rounded-lg bg-slate-800">ID/Cert</button>
-      <button onclick="setTab('MONEY_TRIP')" data-t="MONEY_TRIP" class="tab py-1.5 rounded-lg bg-slate-800">Money/Trip</button>
+      <button onclick="selectType('MY_BANK')" class="py-1.5 rounded-lg bg-slate-800">My Bank</button>
+      <button onclick="selectType('BILL')" class="py-1.5 rounded-lg bg-slate-800">Bills</button>
+      <button onclick="selectType('LEASING')" class="py-1.5 rounded-lg bg-slate-800">Leasing</button>
+      <button onclick="selectType('SALARY_IN')" class="py-1.5 rounded-lg bg-slate-800">Salary</button>
+      <button onclick="selectType('TRIP_FUEL')" class="py-1.5 rounded-lg bg-slate-800">Trip Fuel</button>
     </div>
   </nav>
 
@@ -136,245 +124,198 @@
     const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1eWtoam5seWxlZWRwa2N1cHZ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3NzYyMDgsImV4cCI6MjExMzM1MjIwOH0.hk3u3qVVVUgnq7Vttn9WQOvHgye5bQfe2LZ6Irl4_ts";
     const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    const TYPES = {
-      BILLS: ["Electricity", "Water", "TV", "Phone", "Internet", "Bike Leasing"],
-      ACCOUNTS: ["Family Bank", "Friend Bank"],
-      DOCS: ["NIC Copy", "Certificate", "Interview Kit"],
-      MONEY: ["Salary In", "Family Cash In", "Groceries (බඩු)", "Food (කෑම)", "Donation", "Cash Spent", "Bill Paid"],
-      TRIP: ["Bike Trip + Fuel"]
+    const TYPES = [
+      { key: "MY_BANK", label: "My Bank", group: "ACCOUNTS" },
+      { key: "FAMILY_BANK", label: "Family Bank", group: "ACCOUNTS" },
+      { key: "FRIEND_BANK", label: "Friend Bank", group: "ACCOUNTS" },
+      { key: "BILL", label: "Bill", group: "BILLS" },
+      { key: "LEASING", label: "Bike Leasing", group: "BILLS" },
+      { key: "ID_COPY", label: "ID Copy", group: "DOCS" },
+      { key: "CERTIFICATE", label: "Certificate", group: "DOCS" },
+      { key: "INTERVIEW", label: "Interview", group: "DOCS" },
+      { key: "SALARY_IN", label: "Salary In", group: "FINANCE" },
+      { key: "FAMILY_CASH_IN", label: "Family Cash In", group: "FINANCE" },
+      { key: "GROCERIES", label: "Groceries", group: "FINANCE" },
+      { key: "FOOD", label: "Food", group: "FINANCE" },
+      { key: "DONATION", label: "Donation", group: "FINANCE" },
+      { key: "CASH_SPENT", label: "Cash Spent", group: "FINANCE" },
+      { key: "BILL_PAID", label: "Bill Paid", group: "FINANCE" },
+      { key: "TRIP_FUEL", label: "Trip Fuel", group: "ACTIVITY" }
+    ];
+
+    const SCHEMAS = {
+      MY_BANK: [
+        ["bank_name", "Bank Name", "text"],
+        ["holder_name", "Account Holder Name", "text"],
+        ["account_no", "Account Number", "text"],
+        ["branch", "Branch", "text"],
+        ["notes", "Notes", "text"]
+      ],
+      FAMILY_BANK: [
+        ["member_name", "Family Member Name", "text"],
+        ["relation", "Relation", "text"],
+        ["bank_name", "Bank Name", "text"],
+        ["account_no", "Account Number", "text"],
+        ["notes", "Notes", "text"]
+      ],
+      FRIEND_BANK: [
+        ["friend_name", "Friend Name", "text"],
+        ["bank_name", "Bank Name", "text"],
+        ["account_no", "Account Number", "text"],
+        ["notes", "Notes", "text"]
+      ],
+      BILL: [
+        ["bill_type", "Bill Type (Electricity, Water, TV, Phone, Internet)", "text"],
+        ["bill_no", "Bill / Account Number", "text"],
+        ["amount", "Amount (Rs.)", "number"],
+        ["paid_date", "Paid Date", "date"],
+        ["paid_time", "Paid Time", "time"],
+        ["next_due_date", "Next Due Date", "date"],
+        ["notes", "Payment History / Notes", "text"]
+      ],
+      LEASING: [
+        ["company", "Leasing Company", "text"],
+        ["contract_no", "Contract / Vehicle No", "text"],
+        ["amount", "Installment (Rs.)", "number"],
+        ["paid_date", "Paid Date", "date"],
+        ["next_due_date", "Next Due Date", "date"],
+        ["notes", "Notes", "text"]
+      ],
+      ID_COPY: [
+        ["person_name", "Person Name", "text"],
+        ["id_type", "ID Type (NIC, Passport, License)", "text"],
+        ["id_number", "ID Number", "text"],
+        ["notes", "Notes", "text"]
+      ],
+      CERTIFICATE: [
+        ["title", "Certificate Title", "text"],
+        ["cert_type", "Type (Education, Service Letter, True Copy)", "text"],
+        ["issued_by", "Issued By", "text"],
+        ["notes", "Notes", "text"]
+      ],
+      INTERVIEW: [
+        ["company", "Company / Place", "text"],
+        ["role", "Position", "text"],
+        ["interview_date", "Interview Date", "date"],
+        ["interview_time", "Interview Time", "time"],
+        ["notes", "Required Documents / Notes", "text"]
+      ],
+      SALARY_IN: [
+        ["source", "Employer / Source", "text"],
+        ["amount", "Salary Amount (Rs.)", "number"],
+        ["date", "Date", "date"],
+        ["time", "Time", "time"],
+        ["notes", "Notes", "text"]
+      ],
+      FAMILY_CASH_IN: [
+        ["from_person", "Who Gave Money", "text"],
+        ["amount", "Amount (Rs.)", "number"],
+        ["date", "Date", "date"],
+        ["time", "Time", "time"],
+        ["notes", "Notes", "text"]
+      ],
+      GROCERIES: [
+        ["shop", "Shop / Place", "text"],
+        ["items", "Items Bought", "text"],
+        ["amount", "Amount (Rs.)", "number"],
+        ["date", "Date", "date"],
+        ["time", "Time", "time"]
+      ],
+      FOOD: [
+        ["place", "Restaurant / Place", "text"],
+        ["items", "Food Details", "text"],
+        ["amount", "Amount (Rs.)", "number"],
+        ["date", "Date", "date"],
+        ["time", "Time", "time"]
+      ],
+      DONATION: [
+        ["recipient", "Temple / Person / Charity", "text"],
+        ["amount", "Amount (Rs.)", "number"],
+        ["date", "Date", "date"],
+        ["time", "Time", "time"],
+        ["notes", "Notes", "text"]
+      ],
+      CASH_SPENT: [
+        ["reason", "Reason", "text"],
+        ["amount", "Amount (Rs.)", "number"],
+        ["date", "Date", "date"],
+        ["time", "Time", "time"]
+      ],
+      BILL_PAID: [
+        ["bill_name", "Bill Name", "text"],
+        ["bill_no", "Bill Number", "text"],
+        ["amount", "Amount Paid (Rs.)", "number"],
+        ["date", "Paid Date", "date"],
+        ["time", "Paid Time", "time"]
+      ],
+      TRIP_FUEL: [
+        ["from_place", "From", "text"],
+        ["to_place", "To", "text"],
+        ["reason", "Purpose", "text"],
+        ["fuel_amount", "Fuel Cost (Rs.)", "number"],
+        ["date", "Date", "date"],
+        ["time", "Time", "time"]
+      ]
     };
 
-    let user = null, items = [], tab = "ALL";
+    let user = null, records = [], currentType = "MY_BANK", reportScope = null;
 
-    function syncTypes(val = null) {
-      const sec = document.getElementById("section").value;
-      const sel = document.getElementById("subtype");
-      sel.innerHTML = TYPES[sec].map(t => `<option ${t===val?"selected":""}>${t}</option>`).join("");
-      if (!document.getElementById("dt").value) {
-        document.getElementById("dt").value = new Date().toISOString().slice(0,10);
+    function buildCatBar() {
+      const bar = document.getElementById("catBar");
+      bar.innerHTML = `<button onclick="selectType('ALL')" class="shrink-0 px-3 py-1.5 rounded-full text-xs ${currentType==='ALL'?'bg-indigo-600 font-semibold':'bg-slate-800'}">All</button>`
+        + TYPES.map(t => `<button onclick="selectType('${t.key}')" class="shrink-0 px-3 py-1.5 rounded-full text-xs ${currentType===t.key?'bg-indigo-600 font-semibold':'bg-slate-800'}">${t.label}</button>`).join("");
+    }
+
+    function renderForm(values = {}) {
+      const typeKey = currentType === "ALL" ? "MY_BANK" : currentType;
+      const meta = TYPES.find(t => t.key === typeKey);
+      document.getElementById("formTitle").textContent = (document.getElementById("editId").value ? "Edit " : "Add ") + meta.label;
+      const fields = SCHEMAS[typeKey] || [];
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById("dynamicForm").innerHTML = fields.map(([k, lbl, tp]) => {
+        const val = values[k] ?? (tp === "date" && k !== "next_due_date" && k !== "interview_date" ? today : "");
+        return `<div>
+          <label class="block text-[11px] text-slate-400 mb-1">${lbl}</label>
+          <input id="df_${k}" type="${tp}" step="0.01" value="${String(val).replace(/"/g, "&quot;")}"
+            class="w-full px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-sm" />
+        </div>`;
+      }).join("");
+    }
+
+    function selectType(key) {
+      reportScope = null;
+      document.getElementById("reportBar").classList.add("hidden");
+      currentType = key;
+      document.getElementById("editId").value = "";
+      document.getElementById("oldFile").value = "";
+      buildCatBar();
+      renderForm();
+      render();
+    }
+
+    function readFormValues() {
+      const typeKey = currentType === "ALL" ? "MY_BANK" : currentType;
+      const fields = SCHEMAS[typeKey] || [];
+      const out = {};
+      for (const [k] of fields) {
+        out[k] = (document.getElementById("df_" + k)?.value || "").trim();
       }
+      return out;
     }
 
-    function copyText(txt) {
-      navigator.clipboard?.writeText(txt);
-      alert("Copied: " + txt);
-    }
-
-    function packMeta(m) { return "META::" + JSON.stringify(m); }
     function unpack(r) {
-      let m = {}, note = r.notes || "";
-      if (note.startsWith("META::")) {
-        const i = note.indexOf("\n---\n");
-        try { m = JSON.parse(note.slice(6, i >= 0 ? i : undefined)); } catch {}
-        note = i >= 0 ? note.slice(i + 5) : "";
+      let data = {};
+      if ((r.notes || "").startsWith("JSON::")) {
+        try { data = JSON.parse(r.notes.slice(6)); } catch {}
       }
-      const [section, subtype] = (r.category || "DOCS | General").split(" | ");
-      return { ...r, section, subtype, m, note };
+      const typeKey = TYPES.some(t => t.key === r.category) ? r.category : "BILL";
+      const meta = TYPES.find(t => t.key === typeKey) || { key: typeKey, label: typeKey, group: "BILLS" };
+      return { ...r, typeKey, typeLabel: meta.label, group: meta.group, data };
     }
 
     async function init() {
-      syncTypes();
+      buildCatBar();
+      renderForm();
       const { data: { session } } = await sb.auth.getSession();
       if (session?.user) { user = session.user; booted(); }
     }
-
-    async function login() {
-      const btn = document.getElementById("loginBtn");
-      btn.disabled = true;
-      const { data, error } = await sb.auth.signInWithPassword({
-        email: document.getElementById("email").value.trim(),
-        password: document.getElementById("password").value
-      });
-      btn.disabled = false;
-      if (error) return (document.getElementById("authMsg").textContent = error.message);
-      user = data.user; booted();
-    }
-
-    function booted() {
-      document.getElementById("authBox").classList.add("hidden");
-      document.getElementById("appBox").classList.remove("hidden");
-      document.getElementById("tabs").classList.remove("hidden");
-      document.getElementById("logoutBtn").classList.remove("hidden");
-      document.getElementById("userLabel").textContent = user.email;
-      load();
-    }
-
-    async function logout() { await sb.auth.signOut(); location.reload(); }
-
-    function resetForm() {
-      ["editId","oldFile","title","refNo","amount","tm","nextDue","party","route","notes","file"].forEach(id => document.getElementById(id).value = "");
-      document.getElementById("dt").value = new Date().toISOString().slice(0,10);
-      document.getElementById("formTitle").textContent = "+ New Entry";
-    }
-
-    async function saveItem() {
-      const section = document.getElementById("section").value;
-      const subtype = document.getElementById("subtype").value;
-      const title = document.getElementById("title").value.trim();
-      if (!title) return alert("Name / Label දාන්න.");
-
-      const dt = document.getElementById("dt").value;
-      let nextDue = document.getElementById("nextDue").value;
-      if (section === "BILLS" && !nextDue && dt) {
-        const d = new Date(dt + "T00:00:00");
-        d.setDate(d.getDate() + 30);
-        nextDue = d.toISOString().slice(0,10);
-      }
-
-      const btn = document.getElementById("saveBtn");
-      btn.disabled = true;
-      let file_path = document.getElementById("oldFile").value || null;
-      const f = document.getElementById("file").files[0];
-      if (f) {
-        const path = `${user.id}/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g,"_")}`;
-        const { error } = await sb.storage.from("vault-files").upload(path, f);
-        if (error) { btn.disabled = false; return alert(error.message); }
-        file_path = path;
-      }
-
-      const meta = {
-        refNo: document.getElementById("refNo").value.trim(),
-        amount: Number(document.getElementById("amount").value || 0),
-        dt, tm: document.getElementById("tm").value, nextDue,
-        party: document.getElementById("party").value.trim(),
-        route: document.getElementById("route").value.trim()
-      };
-      const payload = {
-        user_id: user.id,
-        category: `${section} | ${subtype}`,
-        title,
-        notes: `${packMeta(meta)}\n---\n${document.getElementById("notes").value.trim()}`,
-        file_path
-      };
-      const editId = document.getElementById("editId").value;
-      const res = editId
-        ? await sb.from("vault_records").update(payload).eq("id", editId).eq("user_id", user.id)
-        : await sb.from("vault_records").insert(payload);
-      btn.disabled = false;
-      if (res.error) return alert(res.error.message);
-      resetForm(); load();
-    }
-
-    async function load() {
-      const { data, error } = await sb.from("vault_records").select("*").order("created_at", { ascending: false });
-      if (error) return alert(error.message);
-      items = (data || []).map(unpack);
-      render();
-    }
-
-    function setTab(t) {
-      tab = t;
-      document.querySelectorAll(".tab").forEach(b => {
-        b.className = `tab py-1.5 rounded-lg ${b.dataset.t===t ? "bg-indigo-600 font-semibold" : "bg-slate-800"}`;
-      });
-      if (t !== "ALL") {
-        const sec = t === "MONEY_TRIP" ? "MONEY" : t;
-        document.getElementById("section").value = sec;
-        syncTypes();
-      }
-      render();
-    }
-
-    function startEdit(id) {
-      const r = items.find(x => x.id === id); if (!r) return;
-      document.getElementById("editId").value = r.id;
-      document.getElementById("oldFile").value = r.file_path || "";
-      document.getElementById("section").value = r.section;
-      syncTypes(r.subtype);
-      document.getElementById("title").value = r.title;
-      document.getElementById("refNo").value = r.m.refNo || "";
-      document.getElementById("amount").value = r.m.amount || "";
-      document.getElementById("dt").value = r.m.dt || "";
-      document.getElementById("tm").value = r.m.tm || "";
-      document.getElementById("nextDue").value = r.m.nextDue || "";
-      document.getElementById("party").value = r.m.party || "";
-      document.getElementById("route").value = r.m.route || "";
-      document.getElementById("notes").value = r.note || "";
-      document.getElementById("formTitle").textContent = "✏️ Edit Entry";
-      document.getElementById("formCard").scrollIntoView({ behavior: "smooth" });
-    }
-
-    async function delItem(id) {
-      const r = items.find(x => x.id === id); if (!r || !confirm(`Delete "${r.title}"?`)) return;
-      if (r.file_path) await sb.storage.from("vault-files").remove([r.file_path]);
-      await sb.from("vault_records").delete().eq("id", id).eq("user_id", user.id);
-      load();
-    }
-
-    async function dl(path) {
-      const { data, error } = await sb.storage.from("vault-files").createSignedUrl(path, 120, { download: true });
-      if (error || !data?.signedUrl) return alert("Download failed");
-      window.open(data.signedUrl, "_blank");
-    }
-
-    function render() {
-      const q = (document.getElementById("q").value || "").toLowerCase().trim();
-      const mf = document.getElementById("monthFilter").value;
-
-      let incoming = 0, spent = 0, fuel = 0;
-      for (const r of items) {
-        const amt = Number(r.m.amount || 0);
-        if (r.section === "MONEY") {
-          if (r.subtype.endsWith("In")) incoming += amt;
-          else spent += amt;
-        } else if (r.section === "TRIP") {
-          fuel += amt; spent += amt;
-        }
-      }
-      document.getElementById("kpiIn").textContent = incoming.toLocaleString();
-      document.getElementById("kpiOut").textContent = spent.toLocaleString();
-      document.getElementById("kpiBal").textContent = (incoming - spent).toLocaleString();
-      document.getElementById("kpiFuel").textContent = fuel.toLocaleString();
-
-      const today = new Date().toISOString().slice(0,10);
-      const dueBills = items.filter(r => r.section === "BILLS" && r.m.nextDue).sort((a,b) => a.m.nextDue.localeCompare(b.m.nextDue));
-      const strip = document.getElementById("dueStrip");
-      if (dueBills.length) {
-        strip.classList.remove("hidden");
-        strip.innerHTML = `<div class="font-bold text-amber-300">⏰ Next Bill Due Dates</div>` + dueBills.slice(0,4).map(b => {
-          const late = b.m.nextDue < today;
-          return `<div class="flex justify-between"><span>${b.title} (${b.m.refNo || "-"})</span><span class="${late?"text-rose-300 font-bold":"text-amber-200"}">${b.m.nextDue}</span></div>`;
-        }).join("");
-      } else strip.classList.add("hidden");
-
-      const list = items.filter(r => {
-        if (tab === "BILLS" && r.section !== "BILLS") return false;
-        if (tab === "ACCOUNTS" && r.section !== "ACCOUNTS") return false;
-        if (tab === "DOCS" && r.section !== "DOCS") return false;
-        if (tab === "MONEY_TRIP" && !["MONEY","TRIP"].includes(r.section)) return false;
-        if (mf && !(r.m.dt || "").startsWith(mf)) return false;
-        if (q) return (r.title + r.category + r.note + JSON.stringify(r.m)).toLowerCase().includes(q);
-        return true;
-      });
-
-      document.getElementById("list").innerHTML = list.length ? list.map(r => `
-        <div class="card bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300">${r.category}</span>
-              <div class="font-semibold text-sm mt-1">${r.title}</div>
-            </div>
-            <div class="flex gap-1 no-print">
-              ${r.m.refNo ? `<button onclick="copyText('${r.m.refNo.replace(/'/g,"")}')" class="px-2 py-1 rounded bg-slate-800 text-[11px]">Copy No</button>` : ""}
-              <button onclick="startEdit('${r.id}')" class="px-2 py-1 rounded bg-sky-950 text-sky-300 text-[11px]">Edit</button>
-              <button onclick="delItem('${r.id}')" class="px-2 py-1 rounded bg-rose-950 text-rose-300 text-[11px]">Del</button>
-            </div>
-          </div>
-          <div class="flex flex-wrap gap-1.5 text-[11px] text-slate-300">
-            ${r.m.refNo ? `<span class="bg-slate-800 px-2 py-0.5 rounded">No: ${r.m.refNo}</span>` : ""}
-            ${r.m.amount ? `<span class="bg-slate-800 px-2 py-0.5 rounded">Rs. ${Number(r.m.amount).toLocaleString()}</span>` : ""}
-            ${r.m.dt ? `<span class="bg-slate-800 px-2 py-0.5 rounded">${r.m.dt} ${r.m.tm || ""}</span>` : ""}
-            ${r.m.nextDue ? `<span class="bg-amber-950 text-amber-200 px-2 py-0.5 rounded">Next Due: ${r.m.nextDue}</span>` : ""}
-            ${r.m.party ? `<span class="bg-slate-800 px-2 py-0.5 rounded">${r.m.party}</span>` : ""}
-            ${r.m.route ? `<span class="bg-slate-800 px-2 py-0.5 rounded">${r.m.route}</span>` : ""}
-          </div>
-          ${r.note ? `<p class="text-xs text-slate-400 whitespace-pre-wrap">${r.note}</p>` : ""}
-          ${r.file_path ? `<button onclick="dl('${r.file_path}')" class="no-print w-full py-1.5 rounded-xl bg-emerald-950 border border-emerald-700/40 text-emerald-300 text-xs font-semibold">⬇️ Download PDF / File</button>` : ""}
-        </div>
-      `).join("") : `<div class="text-center text-xs text-slate-500 py-8">Records නැහැ.</div>`;
-    }
-
-    init();
-  </script>
-</body>
-</html>

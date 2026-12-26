@@ -24,7 +24,7 @@ import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "htt
 import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,deleteDoc,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
 // 1. PASTE YOUR FIREBASE CONFIG HERE
-const config={apiKey:"AIzaSyB5noHThSuWoG7MHrzMugK7XMchGxk0AM0",authDomain:"mange-life.firebaseapp.com",projectId:"mange-life",appId:"1:123746933273:web:cdadff8c354b0057fb2888"};
+const config={apiKey:"AIzaSyDMYkZ7RpCV_ybkndvqN8Mh4qP6-Qsy3hs",authDomain:"mymng-27.firebaseapp.com",projectId:"mymng-27",appId:"1:666382566760:web:c73c05f2f8ec0c8eefc2dd"};
 
 const fb=initializeApp(config),auth=getAuth(fb),db=initializeFirestore(fb,{localCache:persistentLocalCache()});
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');

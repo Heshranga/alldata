@@ -187,7 +187,7 @@ document.addEventListener('change',e=>{const k=e.target.dataset.f;if(!k)return;c
 function login(){
  $('#nav').hidden=true;
  app.innerHTML=`<h1>My Finance</h1><form id="lg"><label>Username<input name="u" autocomplete="username" required></label><label>Password<input name="p" type="password" autocomplete="current-password" required></label><button class="pri">Log in</button></form>`;
- $('#lg').onsubmit=e=>{e.preventDefault();const f=e.target;signInWithEmailAndPassword(auth,f.u.value.trim().toLowerCase()+'@myfinance.local',f.p.value).catch(()=>alert('Login failed. Check username, password and internet.'))};
+ $('#lg').onsubmit=e=>{e.preventDefault();const f=e.target;signInWithEmailAndPassword(auth,f.u.value.trim().toLowerCase()+'@myfinance.local',f.p.value).catch(err=>alert(err.code))};
 }
 onAuthStateChanged(auth,user=>{
  stop?.();all=[];uid=user?.uid;dlg.close();

@@ -21,7 +21,7 @@ dialog{background:var(--card);color:var(--ink);border:0;border-radius:12px;width
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="module">
 // 1. PASTE YOUR SUPABASE PROJECT URL AND ANON (PUBLISHABLE) KEY HERE
-const URL_='https://xejjbgxrkfxtvadmcqek.supabase.co',KEY='sb_publishable_M4GAOuttCcW_tRvWjtSVQQ_8dn4ml5G';
+const URL_='https://xejjbgxrkfxtvadmcqek.supabase.co',KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhlampiZ3hya2Z4dHZhZG1jcWVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgyNTYzNjIsImV4cCI6MjExMzgzMjM2Mn0.ZQbmEB1RHpPPitkPyk4rtRAQWtuptkWhMp7ekcj5Um4';
 const sb=window.supabase.createClient(URL_,KEY);
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
 let uid,all=[],tab='Home',F={from:'',to:'',q:'',type:'',w:''},month;

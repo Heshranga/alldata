@@ -1,78 +1,205 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#101d36" />
-  <title>My Finance — Personal Money Manager</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Noto+Sans+Sinhala:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <div class="app-shell">
-    <aside class="sidebar" id="sidebar">
-      <div class="brand"><div class="brand-mark">₨</div><div><div class="brand-name">My Finance</div><div class="brand-caption">Plan · Track · Grow</div></div></div>
-      <div class="side-label">WORKSPACE</div>
-      <nav class="nav-list" aria-label="Main navigation">
-        <button class="nav-item active" data-view="dashboard"><span class="nav-icon">⌂</span>Dashboard</button>
-        <button class="nav-item" data-view="daily"><span class="nav-icon">◷</span>Daily Activity</button>
-        <button class="nav-item" data-view="transactions"><span class="nav-icon">⇄</span>Transactions</button>
-        <button class="nav-item" data-view="wallets"><span class="nav-icon">▣</span>Wallets & Accounts</button>
-        <button class="nav-item" data-view="bills"><span class="nav-icon">▤</span>Bills & Payments <span class="nav-count" id="billCount">0</span></button>
-        <button class="nav-item" data-view="events"><span class="nav-icon">✦</span>Events & Plans</button>
-        <button class="nav-item" data-view="reimbursements"><span class="nav-icon">↶</span>Reimbursements</button>
-        <button class="nav-item" data-view="reports"><span class="nav-icon">▥</span>Reports</button>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="privacy-chip"><span class="privacy-dot"></span><div><b>Supabase cloud</b><small id="syncStatus">Checking connection…</small></div></div>
-        <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
-        <div class="profile-row"><div class="avatar">D</div><div class="profile-copy"><b id="profileEmail">Personal Account</b><small>Secure account</small></div><button class="profile-menu" id="signOutBtn" title="Sign out">↗</button></div>
-      </div>
-    </aside>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>My Finance</title>
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#15233b;--mute:#5d697c;--line:#dce1e8;--ac:#08766a;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1626;--card:#17223a;--ink:#e8edf5;--mute:#9aa7bd;--line:#2b3955;--ac:#35c2ae;--bad:#ff8a80;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:720px;margin:auto;padding:16px 14px 100px}
+section{background:var(--card);border-radius:12px;padding:12px 14px;margin:10px 0}
+h1{font-size:22px}h2{font-size:15px;margin:0 0 6px}
+.row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+small{color:var(--mute);display:block}.bad{color:var(--bad)}.big{font-size:28px;font-weight:700}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;box-sizing:border-box}
+button{cursor:pointer}.pri{background:var(--ac);color:var(--bg);border-color:var(--ac)}
+label{display:block;margin:8px 0}label input,label select{display:block;width:100%}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;padding:15px 0}nav .on{color:var(--ac);font-weight:700}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:12px;width:min(92vw,440px)}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media print{nav,.acts,.np{display:none}body{background:#fff;color:#000}}
+</style></head><body><main id="app">Loading…</main><nav id="nav" hidden></nav><dialog id="dlg"></dialog>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,deleteDoc,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
 
-    <main class="main-area">
-      <header class="topbar">
-        <button class="mobile-menu" id="mobileMenu" aria-label="Open menu">☰</button>
-        <div class="breadcrumb"><span>Workspace</span><i>/</i><b id="pageName">Dashboard</b></div>
-        <div class="top-actions">
-          <label class="search-box"><span>⌕</span><input id="globalSearch" type="search" placeholder="Search transactions, bills, events..." /></label>
-          <div class="today-pill"><span>◷</span><span id="todayLabel"></span></div>
-          <button class="icon-btn" id="backupBtn" title="Download backup">⇩</button>
-        </div>
-      </header>
+// 1. PASTE YOUR FIREBASE CONFIG HERE
+const config={apiKey:"AIzaSyB5noHThSuWoG7MHrzMugK7XMchGxk0AM0",authDomain:"mange-life.firebaseapp.com",projectId:"mange-life",appId:"1:123746933273:web:6a46e58092efd714fb2888"};
 
-      <section class="page-content" id="pageContent"></section>
-      <footer class="footer-note">My Finance <span>•</span> Personal Finance Workspace <span>•</span> Version 1.0</footer>
-    </main>
-  </div>
+const fb=initializeApp(config),auth=getAuth(fb),db=initializeFirestore(fb,{localCache:persistentLocalCache()});
+const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
+let uid,all=[],tab='Home',stop,F={from:'',to:'',q:'',type:'',w:''},month;
+const day=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+month=day().slice(0,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const fmt=c=>`<span class="${c<0?'bad':''}">LKR ${(c/100).toLocaleString('en-LK',{minimumFractionDigits:2})}</span>`;
+const cents=v=>Math.round(Number(v||0)*100);
+const of=k=>all.filter(x=>x.kind===k),get=id=>all.find(x=>x.id===id),nm=id=>esc(get(id)?.name);
+const txs=()=>of('tx').filter(t=>!t.void).sort((a,b)=>b.date.localeCompare(a.date)||b.made-a.made);
+const sum=(a,f)=>a.reduce((s,x)=>s+f(x),0);
+const bal=(w,a,until='9999',before)=>sum(txs().filter(t=>before?t.date<until:t.date<=until),t=>sum(t.lines.filter(l=>(!w||l.w===w)&&(!a||l.a===a)),l=>l.v));
+const total=t=>t.type==='transfer'?t.lines[1].v:Math.abs(sum(t.lines,l=>l.v));
+const owed=(t,until='9999')=>total(t)-sum(txs().filter(s=>s.ref===t.id&&s.date<=until),total);
+const debts=dir=>txs().filter(t=>t.debt===dir&&owed(t)>0);
+const paid=b=>sum(txs().filter(t=>t.bill===b.id),total);
+const spent=p=>sum(txs().filter(t=>t.plan===p.id),total);
+const left=p=>p.done?0:Math.max(0,p.reserve-spent(p));
+const diff=d=>Math.round((new Date(d)-new Date(day()))/864e5);
+const status=b=>{const r=b.amt-paid(b),n=diff(b.date);return r<=0?'Paid':n<0?'Overdue':n===0?'Due today':n<=2?'Due soon':paid(b)?'Partially paid':'Upcoming'};
+const nextIncome=()=>get('set')?.nextIncome>=day()?get('set').nextIncome:day(new Date(Date.now()+30*864e5));
+// A bill already covered by a plan is not reserved twice: keep rent as a bill, not also as a plan.
+const committed=w=>sum(of('bill').filter(b=>b.w===w&&b.date<=nextIncome()),b=>Math.max(0,b.amt-paid(b)));
+const free=w=>bal(w)-committed(w)-sum(of('plan').filter(p=>p.w===w),left);
+const save=(o)=>{const {id=crypto.randomUUID(),...d}=o;setDoc(doc(db,'users',uid,'items',id),d).catch(e=>alert(e.message));return id};
 
-  <section class="auth-screen" id="authScreen" hidden>
-    <div class="auth-card">
-      <div class="auth-brand"><div class="brand-mark">₨</div><div><b>My Finance</b><small>Private money workspace</small></div></div>
-      <div class="eyebrow">SECURE CLOUD ACCESS</div>
-      <h1 id="authTitle">Welcome back</h1>
-      <p id="authSubtitle">Sign in to access your personal finance data.</p>
-      <form id="authForm">
-        <div class="field"><label for="authEmail">Email address</label><input id="authEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-        <div class="field"><label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="Enter your password"></div>
-        <button class="btn btn-primary auth-submit" id="authSubmit" type="submit">Sign in securely</button>
-      </form>
-      <button class="auth-switch" id="authSwitch" type="button">New to this app? Create an account</button>
-      <div class="auth-message" id="authMessage" role="status"></div>
-      <small class="auth-footnote">Your records are stored in your Supabase project and protected by account-level access rules.</small>
-    </div>
-  </section>
+function form(title,fields,done){
+ dlg.innerHTML=`<form><h2>${title}</h2>${fields.map(([n,l,t,v,o])=>`<label>${l}${o?`<select name="${n}">${o.map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input name="${n}" type="${t}" value="${esc(v)}" ${t==='number'?'step="0.01" min="0"':''}>`}</label>`).join('')}<div class="acts"><button class="pri">Save</button><button type="button" data-do="close">Cancel</button></div></form>`;
+ dlg.querySelector('form').onsubmit=e=>{e.preventDefault();const err=done(Object.fromEntries(new FormData(e.target)));err?alert(err):dlg.close()};
+ dlg.showModal();
+}
+const opts=(k,none)=>[...(none?[['',none]]:[]),...of(k).map(x=>[x.id,x.name||x.title])];
 
-  <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
-  <div class="modal-backdrop" id="modalBackdrop" hidden>
-    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">NEW ENTRY</div><h2 id="modalTitle">Add item</h2></div><button class="icon-btn close-modal" aria-label="Close">×</button></div>
-      <div class="modal-body" id="modalBody"></div>
-    </section>
-  </div>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="app.js"></script>
-</body>
-</html>
+function txForm(type,old,pre={}){
+ const o=old||pre,l=o.lines||[],first=l[0]||{},second=l[1],amt=old?total(old)/100:pre.amt;
+ const f=[['date','Date','date',o.date||day()],['amt','Amount (LKR)','number',amt],['w',type==='transfer'?'Wallet':type==='expense'?'Paid from wallet':'Into wallet','',first.w||pre.w,opts('wallet')],['a',type==='transfer'?'From account':'Account / cash','',first.a,opts('account')]];
+ if(type==='transfer')f.push(['a2','To account','',second?.a,opts('account')]);
+ if(type==='expense')f.push(['amt2','Part paid by a second wallet (optional)','number',second?Math.abs(second.v)/100:''],['w2','Second wallet','',second?.w,opts('wallet')],['a3','Second account','',second?.a,opts('account')],['ben','Paid on behalf of (to be repaid)','',o.ben||'',opts('wallet','No one')],['bill','Bill','',o.bill||'',opts('bill','None')],['plan','Plan','',o.plan||'',opts('plan','None')]);
+ if(type==='income')f.push(['src','Source / person','text',o.src],['debt','Must you pay this back?','',o.debt||'',[['','No, it is income or a contribution'],['out','Yes, it is an advance']]]);
+ if(['income','expense'].includes(type))f.push(['cat','Category','text',o.cat||(type==='expense'?'General':'Salary')]);
+ f.push(['note','Description','text',o.note]);
+ form((old?'Edit ':'Add ')+type,f,v=>{
+  const a=cents(v.amt),b=cents(v.amt2),s=type==='income'||type==='opening'?1:-1;
+  if(a<=0||!v.date||!v.w||!v.a)return 'Enter date, amount, wallet and account.';
+  if(b<0||b>=a&&b)return 'The second part must be less than the total.';
+  let lines=[{w:v.w,a:v.a,v:s*(a-b)}];
+  if(type==='transfer'){if(v.a===v.a2)return 'Choose two different accounts.';lines.push({w:v.w,a:v.a2,v:a})}
+  if(b)lines.push({w:v.w2,a:v.a3,v:-b});
+  let debt=v.debt||'';
+  if(v.ben){if(lines.some(x=>x.w===v.ben))return 'For repayment tracking, pay only from wallets other than the one you are paying for.';debt='in'}
+  if(old?.debt&&total(old)-owed(old)>(debt?a:0))return 'Repayments already recorded exceed this change.';
+  const short=lines.filter(x=>x.v<0).some(x=>bal(x.w,x.a)-sum(old?.lines.filter(y=>y.w===x.w&&y.a===x.a)||[],y=>y.v)+x.v<0);
+  if(short&&!confirm('This makes a wallet or account negative (shortfall). Save anyway?'))return 'Not saved.';
+  const hist=old?[...(old.hist||[]),{at:Date.now(),date:old.date,lines:old.lines,note:old.note}]:[];
+  const bill=get(v.bill),was=bill?paid(bill)-(old?.bill===v.bill?total(old):0):0;
+  save({id:old?.id,kind:'tx',type,date:v.date,lines,note:v.note||'',cat:v.cat||'',src:v.src||'',ben:v.ben||'',debt,bill:v.bill||'',plan:v.plan||'',ref:o.ref||'',made:old?.made||Date.now(),hist});
+  if(bill)roll(bill,was+a);
+ });
+}
+function roll(b,nowPaid){
+ if(b.repeat==='none'||nowPaid<b.amt||get(b.id+'n'))return;
+ const d=new Date(b.date+'T00:00:00Z');
+ if(b.repeat==='weekly')d.setUTCDate(d.getUTCDate()+7);
+ else{d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+{monthly:1,quarterly:3,yearly:12}[b.repeat]);d.setUTCDate(Math.min(b.dom,new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate()))}
+ save({...b,id:b.id+'n',date:d.toISOString().slice(0,10)});
+}
+function settle(t){
+ const f=t.lines[0];
+ form(t.debt==='in'?'Record repayment received':'Pay back advance',[['date','Date','date',day()],['amt','Amount','number',owed(t)/100],['w','Wallet','',f.w,opts('wallet')],['a','Account / cash','',f.a,opts('account')]],v=>{
+  const a=cents(v.amt);if(a<=0||a>owed(t))return 'Amount must be above 0 and not more than what is outstanding.';
+  save({kind:'tx',type:'repayment',date:v.date,lines:[{w:v.w,a:v.a,v:t.debt==='in'?a:-a}],ref:t.id,note:'Repayment: '+t.note,made:Date.now()});
+ });
+}
+function item(kind,old){
+ const o=old||{};
+ const f={wallet:[['name','Wallet name','text',o.name]],account:[['name','Account name','text',o.name],['type','Type','',o.type,[['bank','Bank'],['cash','Cash']]]],
+ bill:[['name','Bill name','text',o.name],['amt','Amount (include late fees)','number',o.amt/100||''],['date','Due date','date',o.date||day()],['w','Responsible wallet','',o.w,opts('wallet')],['repeat','Repeats','',o.repeat,['none','weekly','monthly','quarterly','yearly'].map(x=>[x,x])]],
+ plan:[['name','Plan title','text',o.name],['date','Date','date',o.date||day()],['amt','Budget','number',o.amt/100||''],['w','Wallet','',o.w,opts('wallet')],['reserve','Reserve now','number',o.reserve/100||''],['done','Status','',o.done||'',[['','Active'],['1','Completed']]]]}[kind];
+ form((old?'Edit ':'Add ')+kind,f,v=>{if(!v.name)return 'Enter a name.';if('amt' in v){v.amt=cents(v.amt);if(v.amt<=0||!v.date)return 'Enter amount and date.'}if('reserve' in v)v.reserve=cents(v.reserve);if(kind==='bill')v.dom=+v.date.slice(8);save({...o,...v,kind})});
+}
+
+const row=(a,b,extra='')=>`<div class="row"><div>${a}</div><div style="text-align:right">${b}${extra}</div></div>`;
+const box=(h,body)=>`<section><h2>${h}</h2>${body||'<small>Nothing here yet.</small>'}</section>`;
+const btn=(act,label,id='')=>`<button data-do="${act}" data-id="${id}">${label}</button>`;
+const txRow=t=>row(`${esc(t.note||t.cat||t.type)}<small>${t.date}, ${t.type}${t.cat?', '+esc(t.cat):''}${t.void?' (voided)':''}<br>${t.lines.map(l=>nm(l.w)+' / '+nm(l.a)+(t.lines.length>1?' '+l.v/100:'')).join('; ')}</small>`,fmt(t.type==='transfer'?t.lines[1].v:sum(t.lines,l=>l.v)),`<div class="np">${t.void?btn('void','Restore',t.id):(t.type==='repayment'?'':btn('edit','Edit',t.id))+btn('void','Void',t.id)}</div>`);
+const debtRow=t=>row(`${esc(t.note||t.src||t.cat)}<small>${t.date}${t.ben?', for '+nm(t.ben):''}</small>`,fmt(owed(t)),`<div>${btn('settle','Record payment',t.id)}</div>`);
+const billRow=b=>row(`${esc(b.name)}<small class="${diff(b.date)<=2&&status(b)!=='Paid'?'bad':''}">${b.date}, ${status(b)}, ${nm(b.w)}</small>`,fmt(Math.max(0,b.amt-paid(b))),`<div>${status(b)==='Paid'?'':btn('pay','Pay',b.id)}${btn('item','Edit',b.id)}</div>`);
+const planRow=p=>{const need=Math.max(0,p.amt-spent(p)),gap=Math.max(0,need-free(p.w)-left(p));return row(`${esc(p.name)}<small>${p.date}, ${nm(p.w)}${p.done?', completed':''}<br>Spent ${fmt(spent(p))} of ${fmt(p.amt)}<br>Reserved ${fmt(left(p))}, wallet after plan ${fmt(bal(p.w)-(p.done?0:need))}</small>`,p.done?'Done':gap?`<span class="bad">Short ${fmt(gap)}</span>`:'Funded',`<div>${btn('item','Edit',p.id)}</div>`)};
+const wallets=()=>of('wallet').map(w=>{const s=sum(debts('in').filter(t=>t.ben===w.id),owed);return box(esc(w.name),`<div class="big">${fmt(bal(w.id))}</div><small>Available to spend ${fmt(free(w.id))}</small>${s?`<small>Funding position ${fmt(bal(w.id)-s)} (owes ${fmt(s)})</small>`:''}`+of('account').map(a=>row(nm(a.id),fmt(bal(w.id,a.id)))).join(''))}).join('');
+
+function report(){
+ const start=month+'-01',end=month+'-31',m=txs().filter(t=>t.date.startsWith(month)),inc=m.filter(t=>t.type==='income'&&!t.debt),exp=m.filter(t=>t.type==='expense');
+ const group=(list,key)=>{const g={};list.forEach(t=>g[key(t)]=(g[key(t)]||0)+total(t));return Object.entries(g).map(([k,v])=>row(esc(k),fmt(v))).join('')};
+ const oc=(w,a)=>`${fmt(bal(w,a,start,1))} → ${fmt(bal(w,a,end))}`;
+ const made=m.filter(t=>t.debt),back=m.filter(t=>t.type==='repayment');
+ return `<div class="acts"><input type="month" data-f="month" value="${month}">${btn('print','Save as PDF')}</div><h1>Report ${month}</h1>`+
+ box('Totals',row('Income',fmt(sum(inc,total)))+row('Expenses',fmt(sum(exp,total))))+
+ box('Income by source',group(inc,t=>(t.src||t.cat)+' → '+get(t.lines[0].w)?.name))+
+ box('Expenses by category',group(exp,t=>t.cat))+box('Expenses by date',group(exp,t=>t.date))+
+ box('Expenses by wallet',of('wallet').map(w=>row(nm(w.id),fmt(-sum(exp.flatMap(t=>t.lines).filter(l=>l.w===w.id),l=>l.v)))).join(''))+
+ box('Opening → closing',of('wallet').map(w=>row(nm(w.id),oc(w.id))).join('')+of('account').map(a=>row(nm(a.id),oc(null,a.id))).join(''))+
+ box('Reimbursements and advances',row('Created',fmt(sum(made,total)))+row('Repaid',fmt(sum(back,total)))+row('To recover at month end',fmt(sum(txs().filter(t=>t.debt==='in'&&t.date<=end),t=>owed(t,end))))+row('To pay back at month end',fmt(sum(txs().filter(t=>t.debt==='out'&&t.date<=end),t=>owed(t,end)))))+
+ box('Bills due this month',of('bill').filter(b=>b.date.startsWith(month)).map(b=>row(nm(b.id)+`<small>${status(b)}, paid ${fmt(paid(b))}</small>`,fmt(b.amt))).join(''))+
+ box('Plans: budget and actual',of('plan').filter(p=>p.date.startsWith(month)||m.some(t=>t.plan===p.id)).map(p=>row(nm(p.id),`${fmt(spent(p))} of ${fmt(p.amt)}`)).join(''))+
+ box('Transactions',m.map(txRow).join(''));
+}
+
+function render(){
+ if(!uid||dlg.open&&!all.length)return;
+ const t=txs();let h='';
+ if(tab==='Home'){
+  const bills=of('bill').filter(b=>status(b)!=='Paid'&&diff(b.date)<=7).sort((a,b)=>a.date.localeCompare(b.date)),type=k=>sum(of('account').filter(a=>a.type===k),a=>bal(null,a.id));
+  const alert2=bills.filter(b=>diff(b.date)<=2).length;
+  h=`<h1>My Finance</h1>${alert2?`<section class="bad">${alert2} bill(s) due within 2 days or overdue.</section>`:''}<div class="acts">${btn('income','Add income')}${btn('expense','Add expense')}${btn('transfer','Transfer')}</div>`+wallets()+
+  box('Where the money is',row('Bank',fmt(type('bank')))+row('Cash',fmt(type('cash'))))+
+  `<label>Next income expected on<input type="date" data-f="next" value="${nextIncome()}"></label>`+
+  box('To recover (not spendable yet)',debts('in').map(debtRow).join(''))+box('To pay back',debts('out').map(debtRow).join(''))+
+  box('Bills in the next 7 days',bills.map(billRow).join(''))+box('Planned activities',of('plan').filter(p=>!p.done).map(planRow).join(''))+box('Recent activity',t.slice(0,6).map(txRow).join(''));
+ }
+ if(tab==='Activity'){
+  const list=of('tx').sort((a,b)=>b.date.localeCompare(a.date)||b.made-a.made).filter(x=>(!F.from||x.date>=F.from)&&(!F.to||x.date<=F.to)&&(!F.type||x.type===F.type)&&(!F.w||x.lines.some(l=>l.w===F.w))&&[x.note,x.cat,x.src,total(x)/100,get(x.bill)?.name,get(x.plan)?.name,...x.lines.map(l=>get(l.a)?.name)].join(' ').toLowerCase().includes(F.q.toLowerCase()));
+  const sel=(k,o)=>`<select data-f="${k}">${o.map(([v,l])=>`<option value="${v}" ${F[k]===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  const s=k=>fmt(sum(list.filter(x=>x.type===k&&!x.void&&!(k==='income'&&x.debt)),total));
+  h=`<h1>Activity</h1><div class="acts">${btn('today','Today')}${btn('yday','Yesterday')}${btn('allDates','All')}<input type="date" data-f="from" value="${F.from}"><input type="date" data-f="to" value="${F.to}">${sel('type',[['','All types'],...['income','expense','transfer','repayment','opening'].map(x=>[x,x])])}${sel('w',opts('wallet','All wallets'))}<input placeholder="Search, then Enter" data-f="q" value="${esc(F.q)}"></div>`+box('Totals',row('Income',s('income'))+row('Expenses',s('expense')))+box('Transactions',list.map(txRow).join(''));
+ }
+ if(tab==='Add')h=`<h1>Add</h1><div class="acts">${['income','expense','transfer','opening'].map(x=>btn(x,x==='opening'?'Opening balance':'Add '+x)).join('')}${btn('newbill','Add bill')}${btn('newplan','Add plan')}</div>`;
+ if(tab==='Wallets')h=`<h1>Wallets</h1><div class="acts">${btn('newwallet','Add wallet')}${btn('newaccount','Add account')}${btn('opening','Opening balance')}</div>`+wallets()+box('Names',[...of('wallet'),...of('account')].map(x=>row(esc(x.name),btn('item','Rename',x.id))).join(''));
+ if(tab==='More')h=`<h1>More</h1>`+box('Bills and installments',btn('newbill','Add bill')+of('bill').sort((a,b)=>b.date.localeCompare(a.date)).map(billRow).join(''))+box('Events and plans',btn('newplan','Add plan')+of('plan').map(planRow).join(''))+`<div class="acts">${btn('report','Monthly report')}${btn('backup','Download backup')}${btn('restore','Restore backup')}${btn('out','Log out')}</div>`;
+ if(tab==='Report')h=report();
+ app.innerHTML=h;
+ $('#nav').innerHTML=['Home','Activity','Add','Wallets','More'].map(x=>`<button data-do="tab" data-id="${x}" class="${x===tab?'on':''}">${x}</button>`).join('');
+}
+
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-do]');if(!b)return;const a=b.dataset.do,x=get(b.dataset.id);
+ if(a==='close')return dlg.close();
+ if(a==='tab')tab=b.dataset.id;
+ else if(['income','expense','transfer','opening'].includes(a))return txForm(a);
+ else if(a.startsWith('new'))return item(a.slice(3));
+ else if(a==='item')return item(x.kind,x);
+ else if(a==='edit')return txForm(x.type,x);
+ else if(a==='pay')return txForm('expense',null,{bill:x.id,w:x.w,amt:(x.amt-paid(x))/100,cat:'Bills',note:x.name});
+ else if(a==='settle')return settle(x);
+ else if(a==='void'){
+  if(!x.void&&txs().some(t=>t.ref===x.id))return alert('Void its repayments first.');
+  if(x.void&&x.ref&&(get(x.ref).void||total(x)>owed(get(x.ref))))return alert('Cannot restore: check the original record.');
+  if(confirm((x.void?'Restore':'Void')+' this transaction?'))save({...x,void:!x.void,changed:Date.now()});return}
+ else if(a==='today'||a==='yday')F.from=F.to=day(new Date(Date.now()-(a==='yday'?864e5:0)));
+ else if(a==='allDates')F.from=F.to='';
+ else if(a==='report')tab='Report';
+ else if(a==='print')return print();
+ else if(a==='out')return signOut(auth);
+ else if(a==='backup'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(all)],{type:'application/json'}));l.download=`my-finance-${day()}.json`;return l.click()}
+ else if(a==='restore'){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());if(!Array.isArray(d)||!confirm(`Restore ${d.length} records? Records with the same ID are overwritten.`))return;for(let n=0;n<d.length;n+=400){const w=writeBatch(db);d.slice(n,n+400).forEach(({id,...r})=>w.set(doc(db,'users',uid,'items',id),r));await w.commit()}alert('Restored.')}catch(err){alert(err.message)}};return i.click()}
+ render();
+});
+document.addEventListener('change',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.value;if(k==='month')month=v||month;else if(k==='next')return save({id:'set',kind:'set',nextIncome:v});else F[k]=v;render()});
+
+function login(){
+ $('#nav').hidden=true;
+ app.innerHTML=`<h1>My Finance</h1><form id="lg"><label>Username<input name="u" autocomplete="username" required></label><label>Password<input name="p" type="password" autocomplete="current-password" required></label><button class="pri">Log in</button></form>`;
+ $('#lg').onsubmit=e=>{e.preventDefault();const f=e.target;signInWithEmailAndPassword(auth,f.u.value.trim().toLowerCase()+'@myfinance.local',f.p.value).catch(()=>alert('Login failed. Check username, password and internet.'))};
+}
+onAuthStateChanged(auth,user=>{
+ stop?.();all=[];uid=user?.uid;dlg.close();
+ if(!user)return login();
+ app.textContent='Loading your data…';$('#nav').hidden=false;
+ stop=onSnapshot(collection(db,'users',uid,'items'),{includeMetadataChanges:true},s=>{
+  all=s.docs.map(d=>({id:d.id,...d.data()}));
+  if(s.empty&&!s.metadata.fromCache){
+   [['my','My Money'],['sis',"Sister's Money"],['oth','Other Money']].forEach(([id,name])=>save({id,kind:'wallet',name}));
+   save({id:'bankA',kind:'account',name:'Bank Account A',type:'bank'});save({id:'cash',kind:'account',name:'Cash in Hand',type:'cash'});
+  }
+  render();
+ },e=>app.textContent='Cannot load data: '+e.message);
+});
+</script></body></html>

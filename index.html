@@ -18,17 +18,13 @@ dialog{background:var(--card);color:var(--ink);border:0;border-radius:12px;width
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 @media print{nav,.acts,.np{display:none}body{background:#fff;color:#000}}
 </style></head><body><main id="app">Loading…</main><nav id="nav" hidden></nav><dialog id="dlg"></dialog>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="module">
-import {initializeApp} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
-import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
-import {initializeFirestore,persistentLocalCache,collection,doc,setDoc,deleteDoc,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
-
-// 1. PASTE YOUR FIREBASE CONFIG HERE
-const config={apiKey:"AIzaSyDMYkZ7RpCV_ybkndvqN8Mh4qP6-Qsy3hs",authDomain:"mymng-27.firebaseapp.com",projectId:"mymng-27",appId:"1:666382566760:web:c73c05f2f8ec0c8eefc2dd"};
-
-const fb=initializeApp(config),auth=getAuth(fb),db=initializeFirestore(fb,{localCache:persistentLocalCache()});
+// 1. PASTE YOUR SUPABASE PROJECT URL AND ANON (PUBLISHABLE) KEY HERE
+const URL_='PASTE_URL',KEY='PASTE_KEY';
+const sb=window.supabase.createClient(URL_,KEY);
 const $=s=>document.querySelector(s),app=$('#app'),dlg=$('#dlg');
-let uid,all=[],tab='Home',stop,F={from:'',to:'',q:'',type:'',w:''},month;
+let uid,all=[],tab='Home',F={from:'',to:'',q:'',type:'',w:''},month;
 const day=(d=new Date())=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 month=day().slice(0,7);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -50,7 +46,18 @@ const nextIncome=()=>get('set')?.nextIncome>=day()?get('set').nextIncome:day(new
 // A bill already covered by a plan is not reserved twice: keep rent as a bill, not also as a plan.
 const committed=w=>sum(of('bill').filter(b=>b.w===w&&b.date<=nextIncome()),b=>Math.max(0,b.amt-paid(b)));
 const free=w=>bal(w)-committed(w)-sum(of('plan').filter(p=>p.w===w),left);
-const save=(o)=>{const {id=crypto.randomUUID(),...d}=o;setDoc(doc(db,'users',uid,'items',id),d).catch(e=>alert(e.message));return id};
+const put=rows=>sb.from('items').upsert(rows.map(({id,...data})=>({user_id:uid,id,data})));
+const save=o=>{const r={...o,id:o.id||crypto.randomUUID()},i=all.findIndex(x=>x.id===r.id);i<0?all.push(r):all[i]=r;put([r]).then(({error})=>{if(error){alert('NOT SAVED: '+error.message);load()}});render();return r.id};
+async function load(){
+ let rows=[];
+ for(let n=0;;n+=1000){const {data,error}=await sb.from('items').select('id,data').order('id').range(n,n+999);if(error)return app.textContent='Cannot load data: '+error.message;rows.push(...data);if(data.length<1000)break}
+ all=rows.map(r=>({...r.data,id:r.id}));
+ if(!all.length){
+  [['my','My Money'],['sis',"Sister's Money"],['oth','Other Money']].forEach(([id,name])=>save({id,kind:'wallet',name}));
+  save({id:'bankA',kind:'account',name:'Bank Account A',type:'bank'});save({id:'cash',kind:'account',name:'Cash in Hand',type:'cash'});
+ }
+ render();
+}
 
 function form(title,fields,done){
  dlg.innerHTML=`<form><h2>${title}</h2>${fields.map(([n,l,t,v,o])=>`<label>${l}${o?`<select name="${n}">${o.map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input name="${n}" type="${t}" value="${esc(v)}" ${t==='number'?'step="0.01" min="0"':''}>`}</label>`).join('')}<div class="acts"><button class="pri">Save</button><button type="button" data-do="close">Cancel</button></div></form>`;
@@ -177,9 +184,9 @@ document.addEventListener('click',e=>{
  else if(a==='allDates')F.from=F.to='';
  else if(a==='report')tab='Report';
  else if(a==='print')return print();
- else if(a==='out')return signOut(auth);
+ else if(a==='out')return sb.auth.signOut();
  else if(a==='backup'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(all)],{type:'application/json'}));l.download=`my-finance-${day()}.json`;return l.click()}
- else if(a==='restore'){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());if(!Array.isArray(d)||!confirm(`Restore ${d.length} records? Records with the same ID are overwritten.`))return;for(let n=0;n<d.length;n+=400){const w=writeBatch(db);d.slice(n,n+400).forEach(({id,...r})=>w.set(doc(db,'users',uid,'items',id),r));await w.commit()}alert('Restored.')}catch(err){alert(err.message)}};return i.click()}
+ else if(a==='restore'){const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>{try{const d=JSON.parse(await i.files[0].text());if(!Array.isArray(d)||!confirm(`Restore ${d.length} records? Records with the same ID are overwritten.`))return;for(let n=0;n<d.length;n+=400){const {error}=await put(d.slice(n,n+400));if(error)throw error}await load();alert('Restored.')}catch(err){alert(err.message)}};return i.click()}
  render();
 });
 document.addEventListener('change',e=>{const k=e.target.dataset.f;if(!k)return;const v=e.target.value;if(k==='month')month=v||month;else if(k==='next')return save({id:'set',kind:'set',nextIncome:v});else F[k]=v;render()});
@@ -187,19 +194,14 @@ document.addEventListener('change',e=>{const k=e.target.dataset.f;if(!k)return;c
 function login(){
  $('#nav').hidden=true;
  app.innerHTML=`<h1>My Finance</h1><form id="lg"><label>Username<input name="u" autocomplete="username" required></label><label>Password<input name="p" type="password" autocomplete="current-password" required></label><button class="pri">Log in</button></form>`;
- $('#lg').onsubmit=e=>{e.preventDefault();const f=e.target;signInWithEmailAndPassword(auth,f.u.value.trim().toLowerCase()+'@myfinance.local',f.p.value).catch(err=>alert(err.code))};
+ $('#lg').onsubmit=e=>{e.preventDefault();const f=e.target;const u=f.u.value.trim().toLowerCase();sb.auth.signInWithPassword({email:u.includes('@')?u:u+'@myfinance.local',password:f.p.value}).then(({error})=>error&&alert('Login failed: '+error.message))};
 }
-onAuthStateChanged(auth,user=>{
- stop?.();all=[];uid=user?.uid;dlg.close();
- if(!user)return login();
- app.textContent='Loading your data…';$('#nav').hidden=false;
- stop=onSnapshot(collection(db,'users',uid,'items'),{includeMetadataChanges:true},s=>{
-  all=s.docs.map(d=>({id:d.id,...d.data()}));
-  if(s.empty&&!s.metadata.fromCache){
-   [['my','My Money'],['sis',"Sister's Money"],['oth','Other Money']].forEach(([id,name])=>save({id,kind:'wallet',name}));
-   save({id:'bankA',kind:'account',name:'Bank Account A',type:'bank'});save({id:'cash',kind:'account',name:'Cash in Hand',type:'cash'});
-  }
-  render();
- },e=>app.textContent='Cannot load data: '+e.message);
-});
+sb.auth.onAuthStateChange((ev,session)=>setTimeout(()=>{
+ const id=session?.user.id;
+ if(id&&id===uid)return;
+ uid=id;all=[];dlg.close();
+ if(!id)return login();
+ app.textContent='Loading your data…';$('#nav').hidden=false;load();
+}));
+document.addEventListener('visibilitychange',()=>{if(uid&&!document.hidden&&!dlg.open)load()});
 </script></body></html>
